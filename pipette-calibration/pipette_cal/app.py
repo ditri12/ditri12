@@ -712,8 +712,9 @@ class App(tk.Tk):
                                       fg=p["muted"], font=self.f_verdict, pady=12)
         self.verdict_label.pack(side="left", padx=18)
         self.verdict_sub = tk.Label(self.verdict_frame, text="Complete 12 measurements or press Calculate.",
-                                    bg=p["surface2"], fg=p["muted"], font=self.f_body, justify="left")
-        self.verdict_sub.pack(side="left", padx=6)
+                                    bg=p["surface2"], fg=p["muted"], font=self.f_body, justify="left",
+                                    wraplength=640)
+        self.verdict_sub.pack(side="left", padx=6, fill="x", expand=True)
 
         grid = tk.Frame(page, bg=p["bg"])
         grid.pack(fill="both", expand=True)
