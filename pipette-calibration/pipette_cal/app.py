@@ -1487,12 +1487,8 @@ class App(tk.Tk):
         self._refresh_sidebar()
         self._refresh_output_buttons()
         self._refresh_auto_labels()
-        self._show_tab("Setup")
         names = ", ".join(f"{r.model} {r.serial_no or '-'}" for r in records)
-        messagebox.showinfo("Continue customer",
-                            f"{len(records)} certificate(s) of {first.customer or first.customer_email or 'the customer'} "
-                            f"are in the e-mail batch:\n{names}\n\nEnter the serial number of the next pipette and "
-                            "measure. Email sends all of them together.", parent=self)
+        self._ask_next_pipette(f"{len(records)} certificate(s) already in the e-mail batch: {names}")
 
     def _history_email_selected(self):
         """E-mail the selected certificates (one message, one PDF each)."""
@@ -1529,10 +1525,65 @@ class App(tk.Tk):
             messagebox.showinfo("Batch", "Calculate the current pipette first.", parent=self)
             return
         self._start_next_pipette(keep_serial="")
-        self._show_tab("Setup")
-        self.after(100, lambda: messagebox.showinfo(
-            "Batch", f"{len(self.batch)} pipette(s) kept for the e-mail. Enter the next serial number, "
-                     "measure, and press Email when the last one is done.", parent=self))
+        self._ask_next_pipette(f"{len(self.batch)} pipette(s) of this customer are kept for the e-mail.")
+
+    def _ask_next_pipette(self, note: str = ""):
+        """Small dialog for the next pipette of the same customer: model and
+        serial number, then straight to the Measurements tab."""
+        p = self.p
+        win = tk.Toplevel(self, bg=p["surface"])
+        win.title("Next pipette")
+        win.transient(self)
+        win.grab_set()
+        win.resizable(False, False)
+        body = tk.Frame(win, bg=p["surface"])
+        body.pack(padx=22, pady=18)
+        customer = self.v_customer.get().strip() or self.v_customer_email.get().strip() or "the same customer"
+        tk.Label(body, text=f"Next pipette for {customer}", bg=p["surface"], fg=p["text"],
+                 font=self.f_h).grid(row=0, column=0, columnspan=2, sticky="w")
+        if note:
+            tk.Label(body, text=note, bg=p["surface"], fg=p["muted"], font=self.f_small).grid(
+                row=1, column=0, columnspan=2, sticky="w", pady=(2, 10))
+        tk.Label(body, text="Model", bg=p["surface"], fg=p["accent"], font=self.f_caption).grid(
+            row=2, column=0, sticky="w", pady=(6, 2))
+        model_var = tk.StringVar(value=self.v_model.get())
+        cb = ttk.Combobox(body, textvariable=model_var, state="readonly",
+                          values=[name for name, _, _ in CATALOGUE], font=self.f_body, width=34)
+        cb.grid(row=2, column=1, sticky="ew", pady=(6, 2), padx=(12, 0))
+        tk.Label(body, text="Serial number", bg=p["surface"], fg=p["accent"], font=self.f_caption).grid(
+            row=3, column=0, sticky="w", pady=(6, 2))
+        serial_var = tk.StringVar()
+        entry = self._entry(body, serial_var, width=36)
+        entry.grid(row=3, column=1, sticky="ew", pady=(6, 2), padx=(12, 0), ipady=3)
+        msg = tk.Label(body, text="", bg=p["surface"], fg=p["red"], font=self.f_small)
+        msg.grid(row=4, column=0, columnspan=2, sticky="w")
+
+        def start(_event=None):
+            serial = serial_var.get().strip()
+            if not serial:
+                msg.config(text="Enter the serial number.")
+                return
+            win.destroy()
+            self._loading = True            # the serial-change automation must not run here
+            self.v_model.set(model_var.get())
+            self.v_serial.set(serial)
+            self._loading = False
+            self._refresh_sidebar()
+            self._show_tab("Measurements")
+            if self.scale and self.scale.connected and not self.scale.listening:
+                try:
+                    self.scale.start_listening()
+                    self._refresh_scale_widgets()
+                except ScaleError:
+                    pass
+        btns = tk.Frame(body, bg=p["surface"])
+        btns.grid(row=5, column=0, columnspan=2, sticky="e", pady=(14, 0))
+        Button(btns, self, "Cancel", win.destroy, "secondary").pack(side="left", padx=(0, 8))
+        Button(btns, self, "Start measuring  ⏎", start, "success").pack(side="left")
+        entry.bind("<Return>", start)
+        cb.bind("<Return>", start)
+        win.bind("<Escape>", lambda e: win.destroy())
+        entry.focus_set()
 
     def _start_next_pipette(self, keep_serial: str):
         """Move the finished pipette into the e-mail batch and prepare the form

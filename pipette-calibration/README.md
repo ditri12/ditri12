@@ -104,9 +104,11 @@ without Outlook the default mail client opens instead.
    opens an Outlook draft to the customer's address, in Hebrew and addressed
    to the contact person, with the certificate attached and your Outlook
    signature below the text.
-   **Add another pipette** keeps the finished pipette aside and starts the
-   next one for the same customer; simply typing a different serial number
-   after a result does the same. Email then attaches one PDF per pipette in
+   **Add another pipette** keeps the finished pipette aside and opens a
+   small dialog for the next one: choose the model, type the serial number,
+   press Enter, and the Measurements tab is ready for the first drop. Simply
+   typing a different serial number on the Setup tab after a result does the
+   same without the dialog. Email then attaches one PDF per pipette in
    a single message (Save PDF / Print handle all of them too). Calculating
    the same pipette again overwrites its record instead of failing on the
    document number.
