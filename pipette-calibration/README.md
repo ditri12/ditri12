@@ -97,8 +97,11 @@ without Outlook the default mail client opens instead.
    volumes of P20 and P100), and that is at least 30 % of the expected mass, the weight
    is stored, the balance is tared, a beep confirms, and the next slot is
    armed once the pan reads zero again. All times are in Settings. **Enter** or *Save reading* still save manually. *Zero* /
-   *Tare* / *Undo last* / per-slot ✕ are available. After the 12th weight the
-   results are calculated automatically.
+   *Tare* / *Undo last* / per-slot ✕ are available. Each volume card shows
+   its verdict as soon as its 4 weights are in (green PASS or red FAIL with
+   the systematic and random error against the limits; a second beep marks a
+   failed volume), so a bad volume can be repeated before the certificate is
+   closed. After the 12th weight the results are calculated automatically.
 4. **Results** - PASS / FAIL with all figures. Nothing is saved to disk until
    you choose **Save PDF**, **Print** or **Email** in the footer. **Email**
    opens an Outlook draft to the customer's address, in Hebrew and addressed

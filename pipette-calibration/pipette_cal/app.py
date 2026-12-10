@@ -37,7 +37,7 @@ from .report import certificate_email, compose_email, open_file, print_file
 from . import autostart
 from .reminders import check_and_send, send_manual
 from .scale import BaseScale, RadwagScale, Reading, ScaleError, SimulatedScale
-from .stats import CalibrationResult, evaluate
+from .stats import CalibrationResult, evaluate, evaluate_level
 from .storage import AppConfig, CalibrationRecord, History, now_iso
 
 log = logging.getLogger(__name__)
@@ -658,6 +658,7 @@ class App(tk.Tk):
         grid.pack(fill="both", expand=True)
         self.slot_rows: dict[tuple[Level, int], dict[str, tk.Label]] = {}
         self.level_headers: dict[Level, tk.Label] = {}
+        self.level_status: dict[Level, tk.Label] = {}
         for ci, lv in enumerate(LEVELS):
             grid.columnconfigure(ci, weight=1, uniform="lv")
             card = Card(grid, self, "", p[lv.value.lower()])
@@ -683,6 +684,10 @@ class App(tk.Tk):
                 x.pack(side="left")
                 x.bind("<Button-1>", lambda e, l=lv, k=i: self._clear_slot(l, k))
                 self.slot_rows[(lv, i)] = {"frame": r, "n": n, "w": wv, "v": vol, "x": x}
+            status = tk.Label(card.body, text="", bg=p["surface"], fg=p["muted"], font=self.f_small,
+                              justify="left", anchor="w", wraplength=330)
+            status.pack(fill="x", pady=(6, 0))
+            self.level_status[lv] = status
         return page
 
     def _page_results(self):
@@ -1144,6 +1149,13 @@ class App(tk.Tk):
                                   self.p["green"])
         if auto:
             self.bell()                      # audible confirmation, hands stay on the pipette
+        if len(self.weights[lv]) == REPLICATES:
+            try:
+                z = z_factor(self._safe_env())
+                if not evaluate_level(self.spec(), lv, self.weights[lv], z, self.cfg.balance_readability_mg).passed:
+                    self.after(250, self.bell)     # second beep: this volume is out of limits
+            except ValueError:
+                pass
         if self._next_slot() is None:
             self.after(150, self._calculate)
 
@@ -1203,12 +1215,46 @@ class App(tk.Tk):
                     active = nxt == (lv, i)
                     row["frame"].config(highlightbackground=p["accent"] if active else p["surface"])
                     block.config(bg=p["accent"] if active else p["border"])
+        self._refresh_level_status(z)
         self.progress_label.config(text=f"{done} / {REPLICATES * 3} measurements")
         self.progress_hint.config(text=(
             "All measurements recorded - press Calculate." if nxt is None else
             f"Next: {nxt[0].value} #{nxt[1] + 1} - dispense {self.spec().volume_for(nxt[0]):g} µL"
             + (", it is saved when stable." if self.v_auto.get() else " and press Enter.")))
         self._refresh_target()
+
+    def _refresh_level_status(self, z: float):
+        """Live verdict per test volume: as soon as a volume has its 4 weights
+        its systematic and random error are checked against the limits and
+        shown in the card (green PASS / red FAIL); with 2-3 weights a
+        provisional mean and SD are shown in grey."""
+        p = self.p
+        spec = self.spec()
+        for lv in LEVELS:
+            lbl = self.level_status.get(lv)
+            if lbl is None:
+                continue
+            ws = self.weights[lv]
+            if len(ws) < 2:
+                lbl.config(text="", fg=p["muted"])
+                continue
+            try:
+                res = evaluate_level(spec, lv, ws, z, self.cfg.balance_readability_mg)
+            except ValueError:
+                lbl.config(text="", fg=p["muted"])
+                continue
+            if len(ws) < REPLICATES:
+                lbl.config(fg=p["muted"], text=(
+                    f"so far ({len(ws)}/{REPLICATES}): mean {res.mean_ul:.3f} µL\n"
+                    f"systematic {res.systematic_error_ul:+.3f} µL   SD {res.random_error_ul:.3f} µL"))
+                continue
+            ok = res.passed
+            parts = [f"{'PASS' if ok else 'FAIL'}   mean {res.mean_ul:.3f} µL",
+                     f"systematic {res.systematic_error_ul:+.3f} µL   (limit ± {res.sys_limit_ul:g})   "
+                     f"{'ok' if res.systematic_pass else 'OUT OF LIMIT'}",
+                     f"random {res.random_error_ul:.3f} µL   (limit ≤ {res.rnd_limit_ul:g})   "
+                     f"{'ok' if res.random_pass else 'OUT OF LIMIT'}"]
+            lbl.config(text="\n".join(parts), fg=p["green"] if ok else p["red"])
 
     def _refresh_target(self):
         if not self._ready("live_target"):
