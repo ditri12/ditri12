@@ -6,7 +6,7 @@ from pipette_cal.models import (ALL_SPECS, CATALOGUE, LEVELS, Level, full_model_
 
 
 def test_all_models_present():
-    assert len(ALL_SPECS) == 8 + 2 * 5
+    assert len(ALL_SPECS) == 9 + 2 * 5
     assert len(SPECS_BY_MODEL) == len(ALL_SPECS)
     assert model_names("single")[0] == "P2"
     assert "P8x200" in model_names("multi") and "P12x1200" in model_names("multi")
@@ -36,7 +36,10 @@ def test_range_label():
 
 def test_catalogue_matches_original_program():
     names = [n for n, _, _ in CATALOGUE]
-    assert len(names) == 30 and names[0] == "PIPETMAN Classic P2" and names[4] == "PIPETMAN Classic P200"
+    assert len(names) == 31 and names[0] == "PIPETMAN Classic P2" and names[4] == "PIPETMAN Classic P200"
+    assert "PIPETMAN L P1200L" in names and "PIPETMAN Classic P1200" not in names
+    assert resolve_catalogue_name("PIPETMAN L P1200L")[0].test_volumes == (120.0, 600.0, 1200.0)
+    assert resolve_catalogue_name("P1200")[1] == "L"
     assert "PIPETMAN Neo P200N" in names and "PIPETMAN L P1000L" in names
     assert "PIPETMAN Neo P5000N" not in names and "PIPETMAN Multi P12x1200" in names
     spec, series = resolve_catalogue_name("PIPETMAN L P200L")

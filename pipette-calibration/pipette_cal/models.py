@@ -75,6 +75,9 @@ SINGLE_CHANNEL: tuple[PipetteSpec, ...] = (
     _single("P100",  (10.0, 50.0, 100.0),   0.80, 0.30, "D100"),
     _single("P200",  (20.0, 100.0, 200.0),  1.60, 0.60, "DF200"),
     _single("P1000", (100.0, 500.0, 1000.0), 8.0, 3.0,  "DF1000"),
+    # P1200 (PIPETMAN L P1200L, 100-1200 uL). Limits scaled from the lab's P1000
+    # values (0.8 % / 0.3 % of the top volume) - adjust here if the lab decides otherwise.
+    _single("P1200", (120.0, 600.0, 1200.0), 9.6, 3.6,  "DF1200"),
     _single("P5000", (500.0, 2500.0, 5000.0), 40.0, 15.0, "D5000"),
     _single("P10mL", (1000.0, 5000.0, 10000.0), 60.0, 30.0, "D10mL"),
 )
@@ -120,6 +123,7 @@ SERIES_SINGLE: tuple[str, ...] = ("Classic", "Neo", "L")
 SERIES_MULTI = "Multi"
 _SERIES_SUFFIX = {"Classic": "", "Neo": "N", "L": "L"}
 _SERIES_WITHOUT_LARGE = ("Neo", "L")        # no P5000 / P10mL in these series
+_L_ONLY = ("P1200",)                        # exists only in the PIPETMAN L series
 
 
 def series_for(spec: PipetteSpec) -> tuple[str, ...]:
@@ -128,6 +132,8 @@ def series_for(spec: PipetteSpec) -> tuple[str, ...]:
         return (SERIES_MULTI,)
     if spec.model in ("P5000", "P10mL"):
         return ("Classic",)
+    if spec.model in _L_ONLY:
+        return ("L",)
     return SERIES_SINGLE
 
 

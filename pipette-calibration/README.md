@@ -161,7 +161,7 @@ program.
 
 ## Pipette models and limits
 
-Single channel P2, P10, P20, P100, P200, P1000, P5000, P10mL and
+Single channel P2, P10, P20, P100, P200, P1000, P1200 (L series), P5000, P10mL and
 multichannel P8x / P12x 10, 20, 200, 300, 1200. Test volumes and the
 systematic / random error limits are listed in `pipette_cal/models.py`; see
 `docs/PROTOCOL.md` for the formulas and the balance protocol.

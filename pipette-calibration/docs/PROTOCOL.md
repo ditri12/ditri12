@@ -65,3 +65,6 @@ explicitly that the calibration is not accredited.
 
 At typical lab conditions the Z factor differs by about 0.1 % between the two
 methods (1.0022 vs 1.0033 mL/g at 22 C); v2 is the standard gravimetric value.
+
+P1200 (PIPETMAN L P1200L): test volumes 120 / 600 / 1200 uL, limits +-9.6 uL systematic and 3.6 uL random,
+scaled from the lab's P1000 limits (0.8 % / 0.3 % of the top volume) - to be confirmed by the lab.
