@@ -97,7 +97,10 @@ without Outlook the default mail client opens instead.
    volumes of P20 and P100), and that is at least 30 % of the expected mass, the weight
    is stored, the balance is tared, a beep confirms, and the next slot is
    armed once the pan reads zero again. All times are in Settings. **Enter** or *Save reading* still save manually. *Zero* /
-   *Tare* / *Undo last* / per-slot ✕ are available. Each volume card shows
+   *Tare* / *Undo last* / per-slot ✕ are available. Weights can also be
+   typed: the *Manual weight (g)* field saves into the next slot (Enter), and
+   clicking a slot row types or corrects that single weight, so the program
+   works without a connected balance or with a reading from another one. Each volume card shows
    its verdict as soon as its 4 weights are in (green PASS or red FAIL with
    the systematic and random error against the limits; a second beep marks a
    failed volume), so a bad volume can be repeated before the certificate is

@@ -47,3 +47,15 @@ def test_simulated_scale_roundtrip():
     assert reading is not None
     s.disconnect()
     assert not s.listening and not s.connected
+
+
+def test_manual_weight_parsing():
+    from pipette_cal.app import App
+    parse = App._parse_weight
+    assert parse("0.019946") == pytest.approx(0.019946)
+    assert parse("0,019946 g") == pytest.approx(0.019946)
+    assert parse("19.946 mg") == pytest.approx(0.019946)
+    assert parse(" 1.0 ") == 1.0
+    for bad in ("abc", "", "-1", "250"):
+        with pytest.raises(ValueError):
+            parse(bad)

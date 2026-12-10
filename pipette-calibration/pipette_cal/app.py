@@ -246,6 +246,7 @@ class App(tk.Tk):
         self.v_auto = tk.BooleanVar(value=self.cfg.auto_capture)
         self.v_auto.trace_add("write", lambda *_: self._on_auto_toggle())
         self.v_search = tk.StringVar()
+        self.v_manual = tk.StringVar()
 
         self.v_model.trace_add("write", lambda *_: self._on_model_change())
         self.v_serial.trace_add("write", lambda *_: self._on_serial_change())
@@ -653,6 +654,15 @@ class App(tk.Tk):
         Button(btns, self, "Undo last", self._undo_last, "ghost").pack(side="left", padx=(0, 6))
         self.btn_save = Button(btns, self, "Save reading  ⏎", self._save_reading, "success")
         self.btn_save.pack(side="left")
+        manual = tk.Frame(right, bg=p["surface"])
+        manual.pack(anchor="e", pady=(8, 0))
+        tk.Label(manual, text="Manual weight (g)", bg=p["surface"], fg=p["muted"], font=self.f_caption).pack(side="left")
+        self.manual_entry = self._entry(manual, self.v_manual, width=12, mono=True)
+        self.manual_entry.pack(side="left", padx=8, ipady=3)
+        self.manual_entry.bind("<Return>", lambda e: self._save_manual())
+        Button(manual, self, "Save typed", self._save_manual, "primary").pack(side="left")
+        tk.Label(manual, text="or click a slot to type / correct it", bg=p["surface"], fg=p["muted"],
+                 font=self.f_small).pack(side="left", padx=8)
 
         grid = tk.Frame(page, bg=p["bg"])
         grid.pack(fill="both", expand=True)
@@ -683,6 +693,9 @@ class App(tk.Tk):
                 x = tk.Label(r, text="✕", width=3, bg=p["surface"], fg=p["muted"], cursor="hand2", font=self.f_body)
                 x.pack(side="left")
                 x.bind("<Button-1>", lambda e, l=lv, k=i: self._clear_slot(l, k))
+                for widget in (r, n, wv, vol):
+                    widget.bind("<Button-1>", lambda e, l=lv, k=i: self._edit_slot(l, k))
+                    widget.config(cursor="xterm")
                 self.slot_rows[(lv, i)] = {"frame": r, "n": n, "w": wv, "v": vol, "x": x}
             status = tk.Label(card.body, text="", bg=p["surface"], fg=p["muted"], font=self.f_small,
                               justify="left", anchor="w", wraplength=330)
@@ -1129,7 +1142,67 @@ class App(tk.Tk):
         else:
             self._refresh_auto_labels(f"STABLE  {span:.1f} / {need:.1f} s{'  (small volume)' if small else ''} ...")
 
-    def _commit_reading(self, value: float, auto: bool):
+    @staticmethod
+    def _parse_weight(text: str) -> float:
+        """Accept '0.019946', '0,019946', '19.946 mg' or '0.019946 g'."""
+        t = text.strip().lower().replace(",", ".")
+        factor = 1.0
+        if t.endswith("mg"):
+            factor, t = 1e-3, t[:-2]
+        elif t.endswith("g"):
+            t = t[:-1]
+        value = float(t) * factor
+        if not (0.0 <= value < 100.0):
+            raise ValueError("out of range")
+        return value
+
+    def _save_manual(self):
+        """Weight typed in the manual field goes into the next free slot."""
+        text = self.v_manual.get()
+        if not text.strip():
+            self.manual_entry.focus_set()
+            return
+        try:
+            value = self._parse_weight(text)
+        except ValueError:
+            messagebox.showwarning("Manual weight", f"'{text}' is not a valid weight in grams (e.g. 0.019946).",
+                                   parent=self)
+            return
+        if self._next_slot() is None:
+            messagebox.showinfo("Measurements", "All 12 measurements are recorded.", parent=self)
+            return
+        self.v_manual.set("")
+        self._auto_armed, self._auto_run = False, []
+        self._commit_reading(value, auto=False, tare=bool(self.scale and self.scale.connected))
+        self.manual_entry.focus_set()
+
+    def _edit_slot(self, lv: Level, idx: int):
+        """Type or correct the weight of one slot (click on the row)."""
+        current = self.weights[lv][idx] if idx < len(self.weights[lv]) else None
+        if current is None and idx > len(self.weights[lv]):
+            messagebox.showinfo("Measurements", f"Fill {lv.value} #{len(self.weights[lv]) + 1} first.", parent=self)
+            return
+        text = simpledialog.askstring(
+            "Weight", f"{lv.value} #{idx + 1}  -  weight in grams:",
+            initialvalue=f"{current:.6f}" if current is not None else "", parent=self)
+        if text is None:
+            return
+        try:
+            value = self._parse_weight(text)
+        except ValueError:
+            messagebox.showwarning("Weight", f"'{text}' is not a valid weight in grams (e.g. 0.019946).", parent=self)
+            return
+        if current is None:
+            self._auto_armed, self._auto_run = False, []
+            self._commit_reading(value, auto=False, tare=bool(self.scale and self.scale.connected))
+        else:
+            self.weights[lv][idx] = value
+            self.result, self.pdf_path = None, None
+            self._refresh_slots()
+            self._refresh_output_buttons()
+            self._refresh_auto_labels(f"CORRECTED {lv.value} #{idx + 1}:  {value:.6f} g", self.p["amber"])
+
+    def _commit_reading(self, value: float, auto: bool, tare: bool = True):
         """Store *value* in the next slot, tare the balance, advance."""
         slot = self._next_slot()
         if slot is None:
@@ -1137,7 +1210,7 @@ class App(tk.Tk):
         lv, idx = slot
         self.weights[lv].append(value)
         try:
-            if self.scale:
+            if self.scale and tare:
                 self.scale.tare()                # ready for the next drop
         except (ScaleError, OSError) as exc:
             log.warning("tare failed: %s", exc)
@@ -1145,7 +1218,8 @@ class App(tk.Tk):
             self.scale.target_g = self.scale._offset_g = 0.0
         self.last_reading = None
         self._refresh_slots()
-        self._refresh_auto_labels(f"SAVED {lv.value} #{idx + 1}:  {value:.6f} g" + ("  (auto)" if auto else ""),
+        self._refresh_auto_labels(f"SAVED {lv.value} #{idx + 1}:  {value:.6f} g"
+                                  + ("  (auto)" if auto else "  (manual)" if not tare or not self.last_reading else ""),
                                   self.p["green"])
         if auto:
             self.bell()                      # audible confirmation, hands stay on the pipette
