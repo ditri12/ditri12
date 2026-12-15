@@ -763,12 +763,12 @@ class App(tk.Tk):
         actions = tk.Frame(card.body, bg=p["surface"])
         actions.pack(fill="x", pady=(0, 6))
         Button(actions, self, "Continue customer", self._history_continue_customer, "success").pack(side="left")
-        Button(actions, self, "Email selected", self._history_email_selected, "secondary").pack(side="left", padx=8)
-        Button(actions, self, "Re-create PDF", self._history_pdf, "primary").pack(side="left")
-        Button(actions, self, "Load into form", self._history_load, "secondary").pack(side="left", padx=8)
-        tk.Label(actions, text="Continue customer: the selected certificates go back into the e-mail batch, "
-                               "then measure the next pipette and press Email.",
-                 bg=p["surface"], fg=p["muted"], font=self.f_small).pack(side="left", padx=6)
+        Button(actions, self, "Email selected", self._history_email_selected, "primary").pack(side="left", padx=8)
+        Button(actions, self, "Save PDFs", self._history_save_selected, "secondary").pack(side="left")
+        Button(actions, self, "Print", self._history_print_selected, "secondary").pack(side="left", padx=8)
+        Button(actions, self, "Load into form", self._history_load, "secondary").pack(side="left")
+        tk.Label(actions, text="apply to all selected rows", bg=p["surface"], fg=p["muted"],
+                 font=self.f_small).pack(side="left", padx=10)
         admin = tk.Frame(card.body, bg=p["surface"])
         admin.pack(fill="x", pady=(0, 6))
         Button(admin, self, "Edit customer", self._history_edit_customer, "secondary").pack(side="left")
@@ -1611,21 +1611,85 @@ class App(tk.Tk):
         names = ", ".join(f"{r.model} {r.serial_no or '-'}" for r in records)
         self._ask_next_pipette(f"{len(records)} certificate(s) already in the e-mail batch: {names}")
 
-    def _history_email_selected(self):
-        """E-mail the selected certificates (one message, one PDF each)."""
+    def _selected_records(self) -> list[CalibrationRecord]:
         ids = self._selected_ids()
-        if not ids:
+        return [r for r in (self.history.get(i) for i in ids) if r]
+
+    def _history_email_selected(self):
+        """E-mail the selected certificates in the standard customer message,
+        one PDF each. Rows of several customers are sent as one message per
+        customer (grouped by the e-mail address on record)."""
+        records = self._selected_records()
+        if not records:
             return
-        records = [r for r in (self.history.get(i) for i in ids) if r]
-        first = records[0]
-        to = first.customer_email.strip()
-        if not to:
-            to = simpledialog.askstring("Email", "No customer e-mail on record. Send to:", parent=self) or ""
-            if not to.strip():
+        groups: dict[str, list[CalibrationRecord]] = {}
+        for r in records:
+            groups.setdefault(r.customer_email.strip().lower(), []).append(r)
+        if len(groups) > 1 and not messagebox.askyesno(
+                "Email", f"The {len(records)} selected certificates belong to {len(groups)} different customer "
+                         "addresses. Send one e-mail per customer?", parent=self):
+            return
+        for email, recs in groups.items():
+            first = recs[0]
+            to = email
+            if not to:
+                names = ", ".join(f"{r.model} {r.serial_no or '-'}" for r in recs)
+                to = simpledialog.askstring("Email", f"No customer e-mail on record for:\n{names}\n\nSend to:",
+                                            parent=self) or ""
+                if not to.strip():
+                    continue
+            contact = first.contact_name or first.customer
+            if len(groups) == 1 and not messagebox.askyesno(
+                    "Email", f"Send {len(recs)} certificate(s) to {to}?", parent=self):
                 return
-        contact = first.contact_name or first.customer
-        if messagebox.askyesno("Email", f"Send {len(records)} certificate(s) to {to}?", parent=self):
-            self._email_records(records, to.strip(), first.customer, contact)
+            self._email_records(recs, to.strip(), first.customer, contact)
+
+    def _history_save_selected(self):
+        """Save the selected certificates as PDF files into one folder."""
+        records = self._selected_records()
+        if not records:
+            return
+        initial_dir = self.cfg.pdf_folder or str(Path.home() / "Documents")
+        if len(records) == 1:
+            info, result = self._rebuild_from_record(records[0])
+            target = filedialog.asksaveasfilename(
+                parent=self, title="Save certificate", defaultextension=".pdf", filetypes=[("PDF", "*.pdf")],
+                initialdir=initial_dir, initialfile=default_filename(info, result.spec.model))
+            if not target:
+                return
+            folder, paths = Path(target).parent, [self._pdf_for_record(records[0], Path(target).parent)]
+            if Path(target).name != paths[0].name:
+                paths[0].replace(target)
+                paths = [Path(target)]
+        else:
+            folder_s = filedialog.askdirectory(parent=self, title=f"Folder for the {len(records)} certificates",
+                                               initialdir=initial_dir)
+            if not folder_s:
+                return
+            folder = Path(folder_s)
+            try:
+                paths = [self._pdf_for_record(rec, folder) for rec in records]
+            except Exception as exc:  # noqa: BLE001
+                messagebox.showerror("Save PDFs", f"Could not create the PDFs:\n{exc}", parent=self)
+                return
+        self.cfg.pdf_folder = str(folder)
+        self.cfg.save()
+        if messagebox.askyesno("Save PDFs", f"Saved {len(paths)} certificate(s) in:\n{folder}\n\nOpen the folder?",
+                               parent=self):
+            open_file(folder)
+
+    def _history_print_selected(self):
+        records = self._selected_records()
+        if not records:
+            return
+        if not messagebox.askyesno("Print", f"Print {len(records)} certificate(s)?", parent=self):
+            return
+        folder = Path(tempfile.mkdtemp(prefix="lifegene_print_"))
+        try:
+            for rec in records:
+                print_file(self._pdf_for_record(rec, folder))
+        except Exception as exc:  # noqa: BLE001
+            messagebox.showerror("Print", str(exc), parent=self)
 
     def _refresh_output_buttons(self):
         have = self.result is not None

@@ -130,7 +130,9 @@ without Outlook the default mail client opens instead.
    customer's calibrations of the same day, go back into the e-mail batch,
    the customer details fill the form, and the next pipette can be measured;
    Email then sends the earlier and the new certificates together),
-   **Email selected** to e-mail any set of certificates in one message,
+   **Email selected** to e-mail any set of certificates in the standard
+   customer message (one PDF each; rows of several customers go out as one
+   message per customer), **Save PDFs** / **Print** for the selected rows,
    **Delete** one or several rows
    (Ctrl / Shift to multi-select, with confirmation), or switch the
    recalibration **reminders on / off** per calibration, **Edit customer** to
