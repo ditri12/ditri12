@@ -48,7 +48,8 @@ class AppConfig:
     balance_readability_mg: float = 0.001
     operator: str = "Dmitri Trakhtman"     # "Calibrated by" on the certificate
     signer_name: str = "Dmitri Trakhtman"   # person who signs the certificate (printed next to the signature)
-    theme: str = "dark"
+    theme: str = "light"
+    ui_version: int = 2              # 2 = three-step design; older settings switch to the light theme once
     default_temperature_c: float = 22.0
     default_humidity_pct: float = 50.0
     default_pressure_hpa: float = 1013.25
@@ -91,6 +92,8 @@ class AppConfig:
         for key, value in data.items():
             if key in known:
                 setattr(cfg, key, value)
+        if data.get("ui_version", 1) < 2:
+            cfg.theme, cfg.ui_version = cls.theme, cls.ui_version
         if cfg.operator.strip() in ("", "LifeGene Technical Service"):
             cfg.operator = cls.operator          # settings saved by an earlier version
         if cfg.reminder_email_to.strip() in ("", "info@lifegene.co.il"):

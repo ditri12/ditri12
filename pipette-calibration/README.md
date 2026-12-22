@@ -6,7 +6,19 @@ the LOW / MID / HIGH test volume, converts them to volume, checks the
 systematic and random error against the lab's acceptance limits and produces
 a two-page PDF calibration certificate.
 
-![Measurements tab](docs/screenshots/04_measurements_progress.png)
+![Measure step](docs/screenshots/2_measure.png)
+
+## The screens
+
+A calibration is three steps shown in the header (click a step to go to it):
+**1 Details**, **2 Measure**, **3 Result**. *History* is a button at the top
+right. The interface is built with CustomTkinter, opens in a light theme (dark
+mode is in Settings) and scales itself down on small displays. Shortcuts:
+Enter saves the reading, Ctrl+N next pipette, Ctrl+E e-mail, Ctrl+R recalibrate.
+
+| Details | Result | History |
+|---|---|---|
+| ![Details](docs/screenshots/1_details.png) | ![Result](docs/screenshots/3_result.png) | ![History](docs/screenshots/5_history.png) |
 
 ## What is new in version 2
 
@@ -14,10 +26,10 @@ Version 1 was a single 40 KB script. Version 2 is the same workflow rebuilt as
 a small, tested application:
 
 * **Package structure** - physics, statistics, balance protocol, certificate,
-  storage and GUI are separate modules with 40 unit tests (`pytest`).
+  storage and GUI are separate modules with unit tests (`pytest`).
 * **Correct physics** - Z factor from water density (Tanaka 2001) and an air
   buoyancy correction; values match the ISO 8655-6 reference table.
-  The Environment tab shows water density, air density and Z live.
+  The Details step shows water density, air density and Z live.
 * **Expanded uncertainty (k = 2)** per test volume on screen and on the certificate.
 * **Demo mode** - a built-in balance simulator, so the program can be learned,
   demonstrated and tested without hardware ("Simulate drop" button).
@@ -27,7 +39,7 @@ a small, tested application:
 * **Calibration history** - every calculation is stored in a local SQLite
   database (document number, pipette, verdict, all raw weights). Document
   numbers are generated automatically (`LG-CAL-2026-0001`, ...), a certificate
-  can be re-created from history at any time, and the Setup tab warns when a
+  can be re-created from history at any time, and the Details step warns when a
   serial number was calibrated before.
 * **Start with Windows** - on by default (Settings); the program registers
   itself in the user's Start-up entries so the reminders run every morning.
@@ -83,14 +95,15 @@ without Outlook the default mail client opens instead.
 
 ## Daily use
 
-1. **Setup** - choose the model, enter the serial number. Tip, document number,
-   calibration date, next calibration (+12 months) and place are filled in
-   automatically and can be edited.
-2. **Environment** - air temperature, pressure, humidity, water temperature,
-   balance ID. Water density, air density and the Z factor update live.
-3. **Measurements** - the program connects to the saved balance address
-   (10.0.0.112 : 4001 by default) when it starts; *Connect* is also in the
-   sidebar. The live reading is always shown. With **Auto-save when stable**
+1. **Details** - choose the model, enter the serial number and the customer.
+   Tip, document number, calibration date and next calibration (+12 months)
+   are filled in automatically and can be edited. Air temperature, pressure,
+   humidity, water temperature and balance ID are on the same screen; water
+   density, air density and the Z factor update live.
+2. **Measure** - the program connects to the saved balance address
+   (10.0.0.112 : 4001 by default) when it starts; *Connect* is
+   in the header, and a click on the balance status opens the address, demo
+   mode and disconnect options. The live reading is always shown. With **Auto-save when stable**
    (default) you only dispense: as soon as the balance reports a stable
    reading whose spread stays within 3 x readability + 0.01 % of the expected
    mass for 2 s (4 s for small volumes below 15 mg, i.e. P2, P10 and the low
@@ -98,39 +111,39 @@ without Outlook the default mail client opens instead.
    is stored, the balance is tared, a beep confirms, and the next slot is
    armed once the pan reads zero again. All times are in Settings. **Enter** or *Save reading* still save manually. *Zero* /
    *Tare* / *Undo last* / per-slot ✕ are available. Weights can also be
-   typed: the *Manual weight (g)* field saves into the next slot (Enter), and
-   clicking a slot row types or corrects that single weight, so the program
+   typed: *Save typed weight* saves into the next slot (Enter), and
+   clicking a line types or corrects that single weight, so the program
    works without a connected balance or with a reading from another one. Each volume card shows
    its verdict as soon as its 4 weights are in (green PASS or red FAIL with
    the systematic and random error against the limits; a second beep marks a
    failed volume), so a bad volume can be repeated before the certificate is
    closed. After the 12th weight the results are calculated automatically.
-4. **Results** - PASS / FAIL with all figures. Nothing is saved to disk until
-   you choose **Save PDF**, **Print** or **Email** in the footer. **Email**
+3. **Result** - PASS / FAIL with all figures. Nothing is saved to disk until
+   you choose **Save PDF**, **Print** or **E-mail**. **E-mail**
    opens an Outlook draft to the customer's address, in Hebrew and addressed
    to the contact person, with the certificate attached and your Outlook
    signature below the text.
-   **Add another pipette** keeps the finished pipette aside and opens a
+   **Next pipette** keeps the finished pipette aside and opens a
    small dialog for the next one: choose the model, type the serial number,
-   press Enter, and the Measurements tab is ready for the first drop. Simply
-   typing a different serial number on the Setup tab after a result does the
+   press Enter, and the Measure step is ready for the first drop. Simply
+   typing a different serial number on the Details step after a result does the
    same without the dialog. Email then attaches one PDF per pipette in
    a single message (Save PDF / Print handle all of them too). Calculating
    the same pipette again overwrites its record instead of failing on the
    document number.
-   **Recalibrate (after adjustment)** is for a pipette that failed: adjust
+   **Recalibrate after adjustment** is for a pipette that failed: adjust
    it and measure the same pipette again. Everything stays filled in, the
    new run gets the number of the first one with "-R1" (then -R2 ...), the
    certificate carries an "As found: FAIL (LG-CAL-...)" line, and the first
    attempt stays in the history marked "as found - replaced by ...", excluded
    from reminders and from the e-mail.
-5. **History** - search past calibrations (also by customer), re-create a
-   PDF, load one back into the form, **Continue customer** to pick a
+**History** - search past calibrations (also by customer), filter them (last
+   7 days, due soon, failed), double-click to open the certificate, load one back into the form, **Continue customer** to pick a
    customer up again later (the selected calibrations, or all of that
    customer's calibrations of the same day, go back into the e-mail batch,
    the customer details fill the form, and the next pipette can be measured;
    Email then sends the earlier and the new certificates together),
-   **Email selected** to e-mail any set of certificates in the standard
+   **E-mail** to e-mail any set of certificates in the standard
    customer message (one PDF each; rows of several customers go out as one
    message per customer), **Save PDFs** / **Print** for the selected rows,
    **Delete** one or several rows
@@ -140,20 +153,20 @@ without Outlook the default mail client opens instead.
    (several rows at once), or **Send reminder now** for the selected rows,
    which e-mails the customer immediately even if reminders are off for that
    calibration or one was already sent (an address is asked for when none is
-   on record). The Setup tab has
-   the same "Do not send recalibration reminders" checkbox for a pipette you
+   on record). The Details step has
+   a reminder switch for the pipette you
    are calibrating now; muted rows are grey and show OFF in the Reminder
    column.
 
 ### Recalibration reminders
 
 Each certificate carries a next-calibration date one year ahead. When the
-program starts (and on *Send reminders now* in the History tab) it looks for
+program starts (and on *Send all due reminders* in the History screen) it looks for
 pipettes whose date falls within the next 30 days or has passed, takes the
 latest calibration of each serial number, and sends one e-mail per customer:
 **To** the customer e-mail stored with the calibration, **CC** the LifeGene
 office (naama@lifegene.co.il, changeable in Settings). The message is in
-Hebrew, addressed to the contact person entered on the Setup tab (or the
+Hebrew, addressed to the contact person entered on the Details step (or the
 company name), tells the customer that the annual calibration is due, lists
 the pipettes with their certificate numbers and due dates, and invites them to
 reply or contact the office for a quotation. Certificate e-mails are
@@ -162,9 +175,9 @@ listed in an internal message to the office only. Two guards prevent
 nagging: each certificate is reminded once, and a customer address that
 already received a reminder is not e-mailed again for a year (Settings:
 *Do not e-mail the same customer again within*); pipettes that become due in
-that period are marked as covered. The History tab shows for every
+that period are marked as covered. The History screen shows for every
 certificate whether and when a reminder was sent, and to whom. With *Send
-reminders automatically* set to no, drafts are opened instead of sent. Outlook must be installed on the PC that runs the
+reminders automatically* switched off, drafts are opened instead of sent. Outlook must be installed on the PC that runs the
 program.
 
 ## Pipette models and limits

@@ -51,7 +51,7 @@ jobs:
         run: |
           python -m PyInstaller --noconfirm --clean --onefile --windowed `
             --name PipetteCalibration --icon assets\app.ico --add-data "assets;assets" `
-            --collect-submodules win32com --hidden-import win32timezone gilson_calibration.py
+            --collect-data customtkinter --collect-submodules win32com --hidden-import win32timezone gilson_calibration.py
           Get-Item dist\PipetteCalibration.exe | Format-List Name, Length
 
       - name: Smoke-test the executable
